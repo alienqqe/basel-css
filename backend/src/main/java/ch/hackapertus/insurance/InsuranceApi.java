@@ -30,11 +30,11 @@ final class InsuranceApi {
     private static final System.Logger LOGGER = System.getLogger(InsuranceApi.class.getName());
 
     private final ObjectProvider<InsuranceAssistant> assistants;
-    private final SpeechTranscriber transcriber;
+    private final ObjectProvider<ApertusTranscriber> transcribers;
 
-    InsuranceApi(ObjectProvider<InsuranceAssistant> assistants, SpeechTranscriber transcriber) {
+    InsuranceApi(ObjectProvider<InsuranceAssistant> assistants, ObjectProvider<ApertusTranscriber> transcribers) {
         this.assistants = assistants;
-        this.transcriber = transcriber;
+        this.transcribers = transcribers;
     }
 
     @PostMapping("/transcribe")
@@ -43,7 +43,7 @@ final class InsuranceApi {
             throws IOException {
         var recording = AudioRecording.parse(readBody(request, MAX_FILE_BYTES));
         return response(HttpStatus.OK, new TranscriptResponse(
-                transcriber.transcribe(recording, AudioRecording.languageHint(language))));
+                requireConfigured(transcribers).transcribe(recording, AudioRecording.languageHint(language))));
     }
 
     @PostMapping("/extract")
@@ -51,7 +51,7 @@ final class InsuranceApi {
         byte[] document = readBody(request, MAX_FILE_BYTES);
         String mediaType = DocumentExtractor.mediaType(request.getContentType());
         String text = switch (mediaType) {
-            case "image/png", "image/jpeg" -> configuredAssistant().readImage(document, mediaType);
+            case "image/png", "image/jpeg" -> requireConfigured(assistants).readImage(document, mediaType);
             default -> DocumentExtractor.extract(document, mediaType);
         };
         return response(HttpStatus.OK, new DocumentResponse(text));
@@ -59,7 +59,7 @@ final class InsuranceApi {
 
     @PostMapping("/ask")
     ResponseEntity<InsuranceAssistant.Reply> ask(HttpServletRequest request) throws IOException {
-        InsuranceAssistant assistant = configuredAssistant();
+        InsuranceAssistant assistant = requireConfigured(assistants);
         byte[] body = readBody(request, MAX_QUESTION_BYTES);
         InsuranceAssistant.Question question;
         try {
@@ -73,13 +73,13 @@ final class InsuranceApi {
         return response(HttpStatus.OK, assistant.answer(question));
     }
 
-    private InsuranceAssistant configuredAssistant() {
-        InsuranceAssistant assistant = assistants.getIfAvailable();
-        if (assistant == null) {
+    private static <T> T requireConfigured(ObjectProvider<T> provider) {
+        T component = provider.getIfAvailable();
+        if (component == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Set LLM_API_KEY in .env and restart the app.");
         }
-        return assistant;
+        return component;
     }
 
     private static byte[] readBody(HttpServletRequest request, int limit) throws IOException {

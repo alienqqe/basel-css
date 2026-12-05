@@ -106,28 +106,33 @@ final class InsuranceAssistant {
     private static final Map<String, LocaleText> LANGUAGES = Map.of(
             "en", new LocaleText("English", "I can’t answer that.", "Could you clarify what you’d like me to explain?",
                     "That question is outside my scope. I can help with Swiss health insurance and myCSS.",
-                    "I can’t look up personal insurance records.", "I can’t verify that number.",
+                    "I can’t look up personal insurance records.",
+                    "Please don’t share your insurance number here. You can ask your question without it.",
                     "Hello! How can I help you?", "Goodbye!", "You’re welcome!",
                     "I can explain Swiss basic health insurance and help you find your way around myCSS. Ask me about deductibles, co-payments, or how to submit an invoice."),
             "de", new LocaleText("Swiss Standard German", "Das kann ich nicht beantworten.", "Kannst du genauer sagen, was ich erklären soll?",
                     "Diese Frage liegt ausserhalb meines Themenbereichs. Ich helfe bei Fragen zur Schweizer Krankenversicherung und zu myCSS.",
-                    "Ich kann keine persönlichen Versicherungsdaten abrufen.", "Ich kann diese Nummer nicht überprüfen.",
+                    "Ich kann keine persönlichen Versicherungsdaten abrufen.",
+                    "Bitte teile deine Versicherungsnummer hier nicht. Du kannst deine Frage auch ohne sie stellen.",
                     "Grüezi! Wie kann ich dir helfen?", "Auf Wiedersehen!", "Gern geschehen!",
                     "Ich erkläre dir die Schweizer Grundversicherung und helfe dir, dich in myCSS zurechtzufinden. Frag mich zum Beispiel nach der Franchise, dem Selbstbehalt oder dem Einreichen einer Rechnung."),
             "gsw", new LocaleText("Swiss German dialect (Schwiizerdütsch, using dialect grammar and spelling)", "Das chan i dir nöd beantworte.",
                     "Chasch mer genauer säge, was i dir söll erkläre?",
                     "Die Frag isch usserhalb vo mim Bereich. I chan dir bi Frage zur Grundversicherig und zu myCSS hälfe.",
-                    "I cha kei persönliche Versicherigsdaten abrüefe.", "I cha die Nummere nöd überprüefe.",
+                    "I cha kei persönliche Versicherigsdaten abrüefe.",
+                    "Bitte teil dini Versicherigsnummere da nöd. Du chasch dini Frag au ohni sie stelle.",
                     "Hoi! Wie chan i dir hälfe?", "Tschüss!", "Gern gscheh!",
                     "I chan dir d Schwiizer Grundversicherig erkläre und dir zeige, wie myCSS funktioniert."),
             "fr", new LocaleText("French", "Je ne peux pas répondre à cette question.", "Pouvez-vous préciser ce que vous souhaitez que j’explique ?",
                     "Cette question sort de mon domaine. Je peux vous aider avec l’assurance-maladie suisse et myCSS.",
-                    "Je ne peux pas consulter les dossiers d’assurance personnels.", "Je ne peux pas vérifier ce numéro.",
+                    "Je ne peux pas consulter les dossiers d’assurance personnels.",
+                    "Évitez de partager votre numéro d’assurance ici. Vous pouvez poser votre question sans l’indiquer.",
                     "Bonjour ! Comment puis-je vous aider ?", "Au revoir !", "Avec plaisir !",
                     "Je peux vous expliquer l’assurance-maladie de base en Suisse et vous guider dans myCSS. Posez-moi une question sur la franchise, la quote-part ou l’envoi d’une facture."),
             "it", new LocaleText("Italian", "Non posso rispondere a questa domanda.", "Puoi precisare cosa vorresti che ti spiegassi?",
                     "Questa domanda esula dal mio ambito. Posso aiutarti con l’assicurazione malattie svizzera e myCSS.",
-                    "Non posso consultare i dati assicurativi personali.", "Non posso verificare questo numero.",
+                    "Non posso consultare i dati assicurativi personali.",
+                    "Per favore, non condividere qui il tuo numero di assicurazione. Puoi fare la tua domanda senza indicarlo.",
                     "Ciao! Come posso aiutarti?", "Arrivederci!", "Prego!",
                     "Posso spiegarti l’assicurazione malattie di base in Svizzera e aiutarti a orientarti in myCSS. Chiedimi della franchigia, dell’aliquota percentuale o di come inviare una fattura.")
     );
@@ -147,7 +152,7 @@ final class InsuranceAssistant {
             this(mode, text, sources, null);
         }
     }
-    private record LocaleText(String name, String fallback, String clarify, String offTopic, String privacy, String unverifiedNumber,
+    private record LocaleText(String name, String fallback, String clarify, String offTopic, String privacy, String insuranceNumberPrivacy,
                               String greeting, String farewell, String thanks, String capabilities) {
         String socialReply(QuestionScreening.Decision decision) {
             return switch (decision) {
@@ -237,7 +242,8 @@ final class InsuranceAssistant {
                     + "\nLatest user message: " + latestMessage;
         }
         if (IdentifierRedactor.containsIdentifier(request)) {
-            String message = IdentifierRedactor.containsLabeledNumber(question) ? locale.unverifiedNumber() : locale.privacy();
+            String message = IdentifierRedactor.containsLabeledNumber(question)
+                    ? locale.insuranceNumberPrivacy() : locale.privacy();
             return new Reply("handoff", message, List.of(), language);
         }
         if (image != null || !document.isEmpty()) {

@@ -76,7 +76,7 @@ The submission must:
 ## Getting started
 
 The service runs on Java 21 and Spring Boot. Apertus 1.5 generates text answers
-and is the default transcription model. Apertus routes greetings to brief conversational
+and transcribes audio. Apertus routes greetings to brief conversational
 replies and prepares English search terms only for actual insurance questions.
 Lucene searches the local FOPH and myCSS index, and LangChain4j supplies the
 matching passages and validates the draft.
@@ -137,22 +137,6 @@ Transcription detects the spoken language by default. If you know it, add
 `?language=gsw` for Swiss German dialect, or `de`, `fr`, `it`, or `en` as a hint. For the fourth recording,
 send `data/04_french_frage04.wav` to `/api/transcribe?language=fr`.
 
-For a transcription comparison, point the backend to an existing Whisper
-server that exposes the OpenAI-compatible `/audio/transcriptions` route. Example
-settings in `backend/.env`:
-
-```dotenv
-STT_PROVIDER=whisper
-STT_WHISPER_BASE_URL=http://127.0.0.1:8001/v1
-STT_WHISPER_MODEL=whisper-1
-STT_WHISPER_API_KEY=
-```
-
-Use the model ID configured on that server and leave the key blank if the server
-does not require authentication. Set `STT_PROVIDER=apertus` to switch back.
-Restart the backend after changing the setting. The switch applies to microphone
-recordings and audio file uploads. Whisper receives `de` for a `gsw` hint.
-
 Send a transcript or a typed question to the answer endpoint:
 
 ```sh
@@ -166,8 +150,8 @@ the question’s detected language, including Swiss German dialect (`gsw`).
 The API also accepts an explicit language code. English is the fallback if the language
 cannot be determined.
 
-Use only public or synthetic data when using external inference. Audio goes to
-the selected transcription provider. Images go to Apertus for text extraction.
+Use only public or synthetic data when using external inference. Audio and images
+go to Apertus for transcription and text extraction.
 The checked transcript, chat context, document text, public excerpts and draft can
 go to Apertus to answer and review the question. The app does not save recordings
 or conversations. Review the transcript before sending it as a question.

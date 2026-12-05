@@ -11,7 +11,7 @@ import dev.langchain4j.model.output.FinishReason;
 import java.util.Base64;
 import java.util.Locale;
 
-final class ApertusTranscriber implements SpeechTranscriber {
+final class ApertusTranscriber {
     private static final int MAX_TRANSCRIPT_TOKENS = 512;
     private final ChatModel model;
 
@@ -19,8 +19,7 @@ final class ApertusTranscriber implements SpeechTranscriber {
         this.model = model;
     }
 
-    @Override
-    public String transcribe(AudioRecording recording, String language) {
+    String transcribe(AudioRecording recording, String language) {
         // The Apertus gateway uses audio/mp3 for MP3 input.
         String mimeType = recording.mediaType().equals("audio/mpeg") ? "audio/mp3" : recording.mediaType();
         TextContent instructions = TextContent.from(transcriptionInstructions(language));

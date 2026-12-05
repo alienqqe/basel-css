@@ -27,7 +27,7 @@ build/
 .vscode/
 
 # Locally retrieved website text
-/data/insurance_index.json
+data/insurance_index.json
 /backend/data/insurance_index.json
 
 # Maven

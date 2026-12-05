@@ -335,7 +335,16 @@
     background-color: #ffffff;
   }
 
+  .draft-row {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
   .draft-box {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
     min-height: 38px;
     align-items: flex-start;
     justify-content: center;
@@ -385,6 +394,11 @@
     color: #65757c;
     font-size: 12px;
     font-weight: 600;
+  }
+
+  .clear-draft-btn {
+    flex-shrink: 0;
+    min-height: 36px;
   }
 
   .send-btn {
@@ -517,8 +531,13 @@
     </div>
 
     <div class="composer">
-      <div id="draft-box" class="draft-box">
-        <span id="draft-text" class="draft-text">Ask a question...</span>
+      <div class="draft-row">
+        <div id="draft-box" class="draft-box">
+          <span id="draft-text" class="draft-text">Ask a question...</span>
+        </div>
+        <button id="btn-clear-draft" class="tool-btn clear-draft-btn" style="display: none">
+          <span id="btn-clear-draft-label" class="tool-label">Clear draft</span>
+        </button>
       </div>
       <div class="composer-actions">
         <div class="composer-tools">

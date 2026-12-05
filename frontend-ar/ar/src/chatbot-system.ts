@@ -146,6 +146,8 @@ export class ChatbotSystem extends createSystem({
   private attachmentPreview: UIKit.Image | null = null;
   private previewedImage: QuestionImage | null = null;
   private draftText: UIKit.Text | null = null;
+  private clearDraftBtn: UIKit.Container | null = null;
+  private clearDraftLabel: UIKit.Text | null = null;
   private captureInChatLabel: UIKit.Text | null = null;
   private attachBtn: UIKit.Container | null = null;
   private voiceBtn: UIKit.Container | null = null;
@@ -421,6 +423,17 @@ export class ChatbotSystem extends createSystem({
       panel.getElementById<UIKit.Image>('attachment-preview');
     this.previewedImage = null;
     this.draftText = panel.getElementById<UIKit.Text>('draft-text');
+    const clearDraftBtn = panel.getElementById<UIKit.Container>('btn-clear-draft');
+    this.clearDraftBtn = clearDraftBtn;
+    this.clearDraftLabel = panel.getElementById<UIKit.Text>('btn-clear-draft-label');
+    if (clearDraftBtn) {
+      clearDraftBtn.name = 'Btn_ClearDraft';
+      const onClearDraft = () => this.clearDraft();
+      clearDraftBtn.addEventListener('click', onClearDraft);
+      this.cleanupFuncs.push(() =>
+        clearDraftBtn.removeEventListener('click', onClearDraft),
+      );
+    }
     this.captureInChatLabel = panel.getElementById<UIKit.Text>(
       'btn-capture-in-chat-label',
     );
@@ -896,6 +909,15 @@ export class ChatbotSystem extends createSystem({
     this.cancelCapture();
     this.hideTypeBar();
     this.open = false;
+    this.render();
+  }
+
+  private clearDraft(): void {
+    if (this.busy || this.recording) return;
+    this.draft = '';
+    this.status = '';
+    this.error = '';
+    if (this.typeInput) this.typeInput.value = '';
     this.render();
   }
 
@@ -1399,6 +1421,10 @@ export class ChatbotSystem extends createSystem({
         : toUiKitText(ui.placeholder),
       color: trimmedDraft ? '#192c36' : '#7a8883',
     });
+    this.clearDraftBtn?.setProperties({
+      display: trimmedDraft && !this.busy && !this.recording ? 'flex' : 'none',
+    });
+    this.clearDraftLabel?.setProperties({ text: toUiKitText(ar.clearDraftBtn) });
 
     this.captureInChatLabel?.setProperties({ text: ar.captureBtn });
     this.typeBtnLabel?.setProperties({ text: ar.typeBtn });

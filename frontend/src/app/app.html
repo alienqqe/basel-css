@@ -2,7 +2,7 @@
   @if (open()) {
     <section id="support-chat" class="chat" role="region" aria-labelledby="chat-title" (keydown.escape)="close()">
       <header class="header">
-        <span class="avatar" aria-hidden="true">a<span class="online"></span></span>
+        <span class="avatar" aria-hidden="true"><span class="online"></span></span>
         <div class="heading"><h1 id="chat-title">{{ ui.title }}</h1></div>
         <button class="icon new-chat" type="button" [attr.aria-label]="ui.newChat" [title]="ui.newChat"
           [disabled]="busy()" (click)="newChat()">+</button>

@@ -24,7 +24,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 @RequestMapping(path = "/api", produces = APPLICATION_JSON_VALUE)
 final class InsuranceApi {
     private static final int MAX_FILE_BYTES = 5 * 1024 * 1024;
-    private static final int MAX_QUESTION_BYTES = 128 * 1024;
+    private static final int MAX_QUESTION_BYTES = 128 * 1024 + ApertusImageReader.MAX_IMAGE_BASE64_CHARACTERS;
     private static final ObjectMapper JSON = new ObjectMapper()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final System.Logger LOGGER = System.getLogger(InsuranceApi.class.getName());

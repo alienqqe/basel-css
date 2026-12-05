@@ -139,7 +139,8 @@ final class InsuranceAssistant {
 
     record Question(String question, String language, String previous, String document, String previousAnswer,
                     boolean previousAnswerFromDocument, CostSharingEstimate.AmountField previousMissingAmount,
-                    String previousReplyLanguage) {}
+                    String previousReplyLanguage, QuestionImage image) {}
+    record QuestionImage(String mediaType, String data) {}
     record Source(String url, String title, String publisher) {}
     record Reply(String mode, String text, List<Source> sources, String language,
                  @JsonInclude(JsonInclude.Include.NON_NULL) CostSharingEstimate.AmountField missingAmount) {
@@ -218,9 +219,14 @@ final class InsuranceAssistant {
         if (previousAnswer.length() > MAX_PREVIOUS_ANSWER_CHARACTERS) {
             throw new IllegalArgumentException("Use a previous answer with at most 12,000 characters.");
         }
+        if (input.image() != null && !document.isEmpty()) {
+            throw new IllegalArgumentException("Attach either an image or document text, not both.");
+        }
+        var image = input.image() == null ? null
+                : ApertusImageReader.questionImage(input.image().data(), input.image().mediaType());
         String latestMessage = question;
         if (input.previousMissingAmount() != null && !previousQuestion.isEmpty() && !previousAnswer.isEmpty()
-                && document.isEmpty()) {
+                && document.isEmpty() && image == null) {
             latestMessage = input.previousMissingAmount().expandNumber(question);
             String previousLanguage = input.previousReplyLanguage();
             if (!latestMessage.equals(question) && preferredLanguage == null
@@ -240,7 +246,7 @@ final class InsuranceAssistant {
                     ? locale.insuranceNumberPrivacy() : locale.privacy();
             return new Reply("handoff", message, List.of(), language);
         }
-        if (!document.isEmpty()) {
+        if (image != null || !document.isEmpty()) {
             document = IdentifierRedactor.redact(document);
             if (input.language() == null) {
                 String detected = questionScreening.screenQuestion(question, false, false).language();
@@ -255,7 +261,9 @@ final class InsuranceAssistant {
                     locale = LANGUAGES.get(language);
                 }
             }
-            var documentReply = guardrails.answerFromDocument(request, document, language, false);
+            var documentReply = image == null
+                    ? guardrails.answerFromDocument(request, document, language, false)
+                    : guardrails.answerFromImage(request, image, language);
             if (documentReply.decision() != AnswerGuardrails.DocumentDecision.OFFICIAL_SOURCES) {
                 return documentReply(documentReply, locale, language);
             }

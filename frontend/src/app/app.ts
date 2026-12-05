@@ -1,6 +1,12 @@
 import { afterEveryRender, Component, ElementRef, inject, OnDestroy, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ChatApi, Language, Message } from './chat-api';
+import {
+  appendTranscriptToDraft,
+  AttachedDocument,
+  MAX_QUESTION_LENGTH,
+  validateAttachmentFile,
+} from './chat-core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TimeoutError } from 'rxjs';
 import { recordingToWav } from './audio';
@@ -34,7 +40,7 @@ export class App implements OnDestroy {
   readonly error = signal('');
   readonly status = signal('');
   readonly messages = signal<Message[]>([]);
-  readonly document = signal<{ name: string; text: string } | null>(null);
+  readonly document = signal<AttachedDocument | null>(null);
   language: Language = 'en';
   draft = '';
   private audioFileNames: string[] = [];
@@ -44,6 +50,7 @@ export class App implements OnDestroy {
   private focusComposer = false;
   private renderedMessages = -1;
   private wasBusy = false;
+
 
   get ui() { return UI_TEXT[this.language]; }
 
@@ -104,7 +111,7 @@ export class App implements OnDestroy {
   async send(): Promise<void> {
     const question = this.draft.trim();
     if (!question || this.busy() || this.recording()) return;
-    if (question.length > 1800) {
+    if (question.length > MAX_QUESTION_LENGTH) {
       this.error.set(this.ui.questionTooLong);
       return;
     }
@@ -157,11 +164,12 @@ export class App implements OnDestroy {
     if (!file || this.busy() || this.recording()) return;
     this.error.set('');
     this.status.set('');
-    if (file.size === 0) {
+    const validation = validateAttachmentFile(file);
+    if (validation.issue === 'empty') {
       this.error.set(this.ui.emptyFile);
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
+    if (validation.issue === 'tooLarge') {
       this.error.set(this.ui.tooLarge);
       return;
     }
@@ -180,7 +188,7 @@ export class App implements OnDestroy {
         const result = await this.api.transcribe(file);
         if (id !== this.captureId) return;
         if (!result.transcript.trim()) throw new Error(this.ui.emptyTranscript);
-        this.draft = [this.draft.trim(), result.transcript.trim()].filter(Boolean).join(' ');
+        this.draft = appendTranscriptToDraft(this.draft, result.transcript);
         this.audioFileNames = [...this.audioFileNames, file.name];
         this.status.set(this.ui.transcriptReady);
       } else {
@@ -252,7 +260,7 @@ export class App implements OnDestroy {
           const result = await this.api.transcribe(audio);
           if (id !== this.captureId) return;
           if (!result.transcript.trim()) throw new Error(this.ui.emptyTranscript);
-          this.draft = [this.draft.trim(), result.transcript.trim()].filter(Boolean).join(' ');
+          this.draft = appendTranscriptToDraft(this.draft, result.transcript);
           this.status.set(this.ui.transcriptReady);
           this.focusComposer = true;
         } catch (error) {

@@ -7,6 +7,8 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.output.FinishReason;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
@@ -15,6 +17,8 @@ import java.io.IOException;
 import java.util.Base64;
 
 final class ApertusImageReader {
+    static final int MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+    static final int MAX_IMAGE_BASE64_CHARACTERS = 4 * ((MAX_IMAGE_BYTES + 2) / 3);
     private static final int MAX_IMAGE_PIXELS = 20_000_000;
     private static final int MAX_IMAGE_TEXT_TOKENS = 3_000;
     private static final String NO_TEXT = "No readable text found in this picture. Try a clearer picture of the document.";
@@ -23,6 +27,29 @@ final class ApertusImageReader {
 
     ApertusImageReader(ChatModel model) {
         this.model = model;
+    }
+
+    static ImageContent questionImage(String data, String mediaType) {
+        if (!"image/png".equals(mediaType) && !"image/jpeg".equals(mediaType)) {
+            throw new IllegalArgumentException("Choose a PNG or JPEG image.");
+        }
+        if (data == null || data.isEmpty()) {
+            throw new IllegalArgumentException("Send a non-empty base64 image.");
+        }
+        if (data.length() > MAX_IMAGE_BASE64_CHARACTERS) {
+            throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "Images must be 5 MiB or smaller.");
+        }
+        byte[] bytes;
+        try {
+            bytes = Base64.getDecoder().decode(data);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("Send the image as raw base64 without a data URL prefix.");
+        }
+        if (bytes.length > MAX_IMAGE_BYTES) {
+            throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "Images must be 5 MiB or smaller.");
+        }
+        validateImage(bytes, mediaType.equals("image/png") ? "PNG" : "JPEG");
+        return ImageContent.from(data, mediaType);
     }
 
     String read(byte[] bytes, String mediaType) {

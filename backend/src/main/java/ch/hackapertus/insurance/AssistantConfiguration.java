@@ -20,10 +20,14 @@ class AssistantConfiguration {
     @Bean
     @Conditional(ApertusKeyConfigured.class)
     OpenAiChatModel apertusModel(Environment environment) {
+        return buildModel(environment, setting(environment, "LLM_NAME", "swiss-ai/Apertus-v1.5-8B"));
+    }
+
+    private static OpenAiChatModel buildModel(Environment environment, String modelName) {
         return OpenAiChatModel.builder()
                 .apiKey(setting(environment, "LLM_API_KEY", ""))
                 .baseUrl(setting(environment, "LLM_BASE_URL", "https://api.inference.cscs.ch/v1"))
-                .modelName(setting(environment, "LLM_NAME", "swiss-ai/Apertus-v1.5-8B"))
+                .modelName(modelName)
                 .temperature(0.0)
                 .maxTokens(650)
                 .maxRetries(0)
@@ -48,6 +52,13 @@ class AssistantConfiguration {
     @Conditional(ApertusKeyConfigured.class)
     ApertusTranscriber apertusTranscriber(OpenAiChatModel model) {
         return new ApertusTranscriber(model);
+    }
+
+    @Bean
+    @Conditional(ApertusKeyConfigured.class)
+    ApertusTranscriber dialectFallbackTranscriber(Environment environment) {
+        return new ApertusTranscriber(buildModel(environment,
+                setting(environment, "STT_FALLBACK_MODEL", "swiss-ai/Apertus-v1.5-70B")));
     }
 
     private static String setting(Environment environment, String name, String defaultValue) {

@@ -137,6 +137,43 @@ Transcription detects the spoken language by default. If you know it, add
 `?language=gsw` for Swiss German dialect, or `de`, `fr`, `it`, or `en` as a hint. For the fourth recording,
 send `data/04_french_frage04.wav` to `/api/transcribe?language=fr`.
 
+### Dialect transcription
+
+Use **Speech dialect** in the browser or AR chat. **Automatic** uses the
+standard Apertus endpoint. Each dialect uses its configured endpoint for both
+microphone recordings and audio uploads. The choice controls transcription
+only. Basel writes in Swiss Standard German, and the supplied Wallis and
+Innerschweiz adapters are prompted to write in the spoken dialect.
+
+The supplied [Basel STT service](backend/stt/apertus_basel_stt.py) runs on a GPU
+server with two BF16 CUDA GPUs and at least 125 GiB of memory per GPU. Set
+`HF_TOKEN` on that server with read access to the private adapter, then run
+`uv run backend/stt/apertus_basel_stt.py` from the repository root. Its
+`GET /health` endpoint reports whether the model has loaded. The service
+defaults to loopback. When the Java backend runs on a different machine, expose
+the service through HTTPS and set `APERTUS_API_TOKEN` on the GPU server.
+
+Set `STT_BASEL_URL` in `backend/.env` to the full URL of the service's
+`/transcribe` endpoint. If the service uses a bearer token, put the same value
+in `STT_BASEL_TOKEN`. The other dialects follow the same `STT_<DIALECT>_URL`
+and `STT_<DIALECT>_TOKEN` pattern. Each service must accept a multipart field
+named `audio` and return JSON with `text`. Restart Java after configuring the
+endpoints. If any of the four dialect services is unavailable or has no
+configured endpoint, the app uses Apertus 70B with a Swiss German hint. Set
+`STT_FALLBACK_MODEL` if the gateway advertises a different 70B model ID.
+
+Wallis and Innerschweiz share [one service](backend/stt/dialects_api.py) on a
+GPU host with two H200s. The kit contains the loader but needs the complete
+adapter archive from its owner. Extract it on the GPU host so the adapter
+root contains `wallis/` and `innerschweiz/`. Each directory needs
+`adapter_config.json`, `adapter_model.safetensors` and `run.json`.
+In a Python 3.12 environment, install
+`pip install -r backend/stt/dialects/requirements.txt`, then run
+`python backend/stt/dialects_api.py --adapter-root /path/to/adapters`.
+Point `STT_WALLIS_URL` and `STT_INNERSCHWEIZ_URL` to
+`/transcribe/wallis` and `/transcribe/innerschweiz` on the same service.
+Use its `APERTUS_API_TOKEN` in both Java token settings when deploying remotely.
+
 Send a transcript or a typed question to the answer endpoint:
 
 ```sh

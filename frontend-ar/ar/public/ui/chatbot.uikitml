@@ -140,6 +140,16 @@
     font-weight: 700;
   }
 
+  .dialect-controls {
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 7px;
+    padding-bottom: 8px;
+    padding-left: 18px;
+    padding-right: 18px;
+    background-color: #f5f8f6;
+  }
+
   .conversation {
     flex-direction: column;
     gap: 12px;
@@ -468,6 +478,17 @@
       <button id="lang-de" class="lang-btn"><span id="lang-de-label" class="lang-btn-text">DE</span></button>
       <button id="lang-fr" class="lang-btn"><span id="lang-fr-label" class="lang-btn-text">FR</span></button>
       <button id="lang-it" class="lang-btn"><span id="lang-it-label" class="lang-btn-text">IT</span></button>
+    </div>
+  </div>
+
+  <div class="dialect-controls">
+    <span id="speech-dialect-label" class="service-label">Speech dialect</span>
+    <div class="lang-row">
+      <button id="dialect-auto" class="lang-btn"><span id="dialect-auto-label" class="lang-btn-text">Automatic</span></button>
+      <button id="dialect-basel" class="lang-btn"><span id="dialect-basel-label" class="lang-btn-text">Basel</span></button>
+      <button id="dialect-innerschweiz" class="lang-btn"><span id="dialect-innerschweiz-label" class="lang-btn-text">Innerschweiz</span></button>
+      <button id="dialect-bern" class="lang-btn"><span id="dialect-bern-label" class="lang-btn-text">Bern</span></button>
+      <button id="dialect-wallis" class="lang-btn"><span id="dialect-wallis-label" class="lang-btn-text">Wallis</span></button>
     </div>
   </div>
 

@@ -10,6 +10,8 @@ import {
   MAX_FILE_BYTES,
   type Message,
   type QuestionImage,
+  STT_DIALECTS,
+  type SttDialect,
   transcribeAudio,
   validateAttachmentFile,
 } from '@frontend/chat-core';
@@ -55,6 +57,7 @@ export class ChatbotSystem extends createSystem({
   heldHandles: { required: [DialogHandle, Grabbed] },
 }) {
   private language: Language = 'en';
+  private speechDialect: SttDialect = 'auto';
   private open = false;
   private busy = false;
   private recording = false;
@@ -126,6 +129,8 @@ export class ChatbotSystem extends createSystem({
     Language,
     { btn: UIKit.Container; label: UIKit.Text }
   >();
+  private dialectButtons = new Map<SttDialect, { btn: UIKit.Container; label: UIKit.Text }>();
+  private speechDialectLabel: UIKit.Text | null = null;
   private emptyState: UIKit.Container | null = null;
   private welcomeText: UIKit.Text | null = null;
   private suggestionTexts: Array<UIKit.Text | null> = [null, null];
@@ -493,6 +498,24 @@ export class ChatbotSystem extends createSystem({
         const onLang = () => this.changeLanguage(lang);
         btn.addEventListener('click', onLang);
         this.cleanupFuncs.push(() => btn.removeEventListener('click', onLang));
+      }
+    }
+
+    this.speechDialectLabel = panel.getElementById<UIKit.Text>('speech-dialect-label');
+    for (const { id } of STT_DIALECTS) {
+      const btn = panel.getElementById<UIKit.Container>(`dialect-${id}`);
+      const label = panel.getElementById<UIKit.Text>(`dialect-${id}-label`);
+      if (btn && label) {
+        btn.name = `Btn_Dialect_${id}`;
+        this.dialectButtons.set(id, { btn, label });
+        const onDialect = () => {
+          if (this.busy || this.recording) return;
+          this.speechDialect = id;
+          this.error = '';
+          this.render();
+        };
+        btn.addEventListener('click', onDialect);
+        this.cleanupFuncs.push(() => btn.removeEventListener('click', onDialect));
       }
     }
 
@@ -1042,7 +1065,7 @@ export class ChatbotSystem extends createSystem({
         return;
       }
       if (audio) {
-        const result = await transcribeAudio(file);
+        const result = await transcribeAudio(file, this.speechDialect);
         if (id !== this.captureId) return;
         if (!result.transcript.trim()) {
           throw new Error(this.ui.emptyTranscript);
@@ -1066,6 +1089,7 @@ export class ChatbotSystem extends createSystem({
           this.requestError(
             error,
             audio ? this.ui.transcriptionError : this.ui.fileError,
+            audio && this.speechDialect !== 'auto',
           ),
         );
         this.status = '';
@@ -1149,7 +1173,7 @@ export class ChatbotSystem extends createSystem({
             new Blob(chunks, { type: recorder.mimeType }),
           );
           if (id !== this.captureId) return;
-          const result = await transcribeAudio(audio);
+          const result = await transcribeAudio(audio, this.speechDialect);
           if (id !== this.captureId) return;
           if (!result.transcript.trim()) {
             throw new Error(this.ui.emptyTranscript);
@@ -1160,7 +1184,7 @@ export class ChatbotSystem extends createSystem({
         } catch (error) {
           if (id === this.captureId) {
             this.error = toUiKitText(
-              this.requestError(error, this.ui.transcriptionError),
+              this.requestError(error, this.ui.transcriptionError, this.speechDialect !== 'auto'),
             );
           }
         } finally {
@@ -1188,9 +1212,11 @@ export class ChatbotSystem extends createSystem({
     }
   }
 
-  private requestError(error: unknown, fallback: string): string {
+  private requestError(error: unknown, fallback: string, selectedDialect = false): string {
     if (error instanceof ChatApiError) {
-      if (error.status === 503) return this.ui.configurationError;
+      if (error.status === 503) {
+        return selectedDialect && error.message ? error.message : this.ui.configurationError;
+      }
       if (
         error.status === 502 ||
         error.status === 504 ||
@@ -1427,6 +1453,20 @@ export class ChatbotSystem extends createSystem({
     this.clearDraftLabel?.setProperties({ text: toUiKitText(ar.clearDraftBtn) });
 
     this.captureInChatLabel?.setProperties({ text: ar.captureBtn });
+    this.speechDialectLabel?.setProperties({ text: toUiKitText(ui.speechDialect) });
+    for (const { id, label } of STT_DIALECTS) {
+      const option = this.dialectButtons.get(id);
+      if (!option) continue;
+      const selected = id === this.speechDialect;
+      option.btn.setProperties({
+        backgroundColor: selected ? '#17665e' : '#ffffff',
+        borderColor: selected ? '#17665e' : '#d9e3df',
+      });
+      option.label.setProperties({
+        text: toUiKitText(id === 'auto' ? ui.automaticDialect : label),
+        color: selected ? '#ffffff' : '#17665e',
+      });
+    }
     this.typeBtnLabel?.setProperties({ text: ar.typeBtn });
     this.voiceMicIcon?.setProperties({
       display: this.recording ? 'none' : 'flex',

@@ -9,6 +9,14 @@
         <button class="icon close" type="button" [attr.aria-label]="ui.hide" (click)="close()">×</button>
       </header>
       <div class="language-bar">
+        <label class="speech-dialect">
+          {{ ui.speechDialect }}
+          <select [(ngModel)]="speechDialect" [disabled]="busy() || recording()">
+            @for (dialect of speechDialects; track dialect.id) {
+              <option [ngValue]="dialect.id">{{ dialect.id === 'auto' ? ui.automaticDialect : dialect.label }}</option>
+            }
+          </select>
+        </label>
         <select [attr.aria-label]="ui.language" [ngModel]="language" (ngModelChange)="changeLanguage($event)" [disabled]="busy() || recording()">
           <option value="en">English</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="it">Italiano</option>
         </select>

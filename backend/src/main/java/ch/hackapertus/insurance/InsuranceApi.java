@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
@@ -31,19 +33,37 @@ final class InsuranceApi {
 
     private final ObjectProvider<InsuranceAssistant> assistants;
     private final ObjectProvider<ApertusTranscriber> transcribers;
+    private final ObjectProvider<ApertusTranscriber> fallbackTranscribers;
+    private final DialectTranscriber dialectTranscriber;
 
-    InsuranceApi(ObjectProvider<InsuranceAssistant> assistants, ObjectProvider<ApertusTranscriber> transcribers) {
+    InsuranceApi(ObjectProvider<InsuranceAssistant> assistants,
+                 @Qualifier("apertusTranscriber") ObjectProvider<ApertusTranscriber> transcribers,
+                 @Qualifier("dialectFallbackTranscriber") ObjectProvider<ApertusTranscriber> fallbackTranscribers,
+                 DialectTranscriber dialectTranscriber) {
         this.assistants = assistants;
         this.transcribers = transcribers;
+        this.fallbackTranscribers = fallbackTranscribers;
+        this.dialectTranscriber = dialectTranscriber;
     }
 
     @PostMapping("/transcribe")
     ResponseEntity<TranscriptResponse> transcribe(
-            HttpServletRequest request, @RequestParam(name = "language", required = false) String language)
+            HttpServletRequest request, @RequestParam(name = "language", required = false) String language,
+            @RequestParam(name = "dialect", defaultValue = "auto") String dialect)
             throws IOException {
         var recording = AudioRecording.parse(readBody(request, MAX_FILE_BYTES));
-        return response(HttpStatus.OK, new TranscriptResponse(
-                requireConfigured(transcribers).transcribe(recording, AudioRecording.languageHint(language))));
+        String languageHint = AudioRecording.languageHint(language);
+        if (dialect.strip().equalsIgnoreCase("auto")) {
+            return response(HttpStatus.OK,
+                    new TranscriptResponse(requireConfigured(transcribers).transcribe(recording, languageHint)));
+        }
+        try {
+            return response(HttpStatus.OK, new TranscriptResponse(dialectTranscriber.transcribe(recording, dialect)));
+        } catch (ResponseStatusException | RestClientException exception) {
+            LOGGER.log(System.Logger.Level.INFO, "Dialect transcription unavailable. Using standard Apertus.");
+            String transcript = requireConfigured(fallbackTranscribers).transcribe(recording, "gsw");
+            return response(HttpStatus.OK, new TranscriptResponse(transcript, true));
+        }
     }
 
     @PostMapping("/extract")
@@ -117,7 +137,11 @@ final class InsuranceApi {
                 .body(body);
     }
 
-    record TranscriptResponse(String transcript) {}
+    record TranscriptResponse(String transcript, boolean fallback) {
+        TranscriptResponse(String transcript) {
+            this(transcript, false);
+        }
+    }
     record DocumentResponse(String text) {}
     record ErrorResponse(String error) {}
 }

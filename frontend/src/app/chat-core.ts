@@ -2,6 +2,18 @@ import { API_CONFIG } from './api.config';
 
 export type Language = 'en' | 'de' | 'fr' | 'it';
 export type ReplyLanguage = Language | 'gsw';
+export const STT_DIALECTS = [
+  { id: 'auto', label: 'Automatic' },
+  { id: 'basel', label: 'Basel' },
+  { id: 'innerschweiz', label: 'Innerschweiz' },
+  { id: 'bern', label: 'Bern' },
+  { id: 'wallis', label: 'Wallis' },
+] as const;
+export type SttDialect = (typeof STT_DIALECTS)[number]['id'];
+
+export function transcriptionUrl(dialect: SttDialect): string {
+  return dialect === 'auto' ? API_CONFIG.transcribe : `${API_CONFIG.transcribe}?dialect=${dialect}`;
+}
 export type EstimateAmountField = 'COVERED_BILL' | 'REMAINING_DEDUCTIBLE';
 export type ReplyMode =
   | 'answer'
@@ -145,10 +157,11 @@ export async function askQuestion(
 
 export async function transcribeAudio(
   audio: Blob,
+  dialect: SttDialect = 'auto',
 ): Promise<{ transcript: string }> {
   let response: Response;
   try {
-    response = await fetch(API_CONFIG.transcribe, {
+    response = await fetch(transcriptionUrl(dialect), {
       method: 'POST',
       headers: { 'Content-Type': audio.type || 'application/octet-stream' },
       body: audio,

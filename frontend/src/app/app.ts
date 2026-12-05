@@ -5,6 +5,8 @@ import {
   appendTranscriptToDraft,
   AttachedDocument,
   MAX_QUESTION_LENGTH,
+  STT_DIALECTS,
+  type SttDialect,
   validateAttachmentFile,
 } from './chat-core';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -30,6 +32,8 @@ const FILE_TYPES = new Map([
 })
 export class App implements OnDestroy {
   readonly acceptedFiles = [...FILE_TYPES.keys()].map(extension => `.${extension}`).join(',');
+  readonly speechDialects = STT_DIALECTS;
+  speechDialect: SttDialect = 'auto';
   private readonly api = inject(ChatApi);
   private readonly composer = viewChild<ElementRef<HTMLTextAreaElement>>('composer');
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
@@ -185,7 +189,7 @@ export class App implements OnDestroy {
     this.status.set(audio ? this.ui.transcribing : this.ui.loadingFile);
     try {
       if (audio) {
-        const result = await this.api.transcribe(file);
+        const result = await this.api.transcribe(file, this.speechDialect);
         if (id !== this.captureId) return;
         if (!result.transcript.trim()) throw new Error(this.ui.emptyTranscript);
         this.draft = appendTranscriptToDraft(this.draft, result.transcript);
@@ -200,7 +204,8 @@ export class App implements OnDestroy {
       this.focusComposer = true;
     } catch (error) {
       if (id === this.captureId) {
-        this.error.set(this.requestError(error, audio ? this.ui.transcriptionError : this.ui.fileError));
+        this.error.set(this.requestError(error, audio ? this.ui.transcriptionError : this.ui.fileError,
+          audio && this.speechDialect !== 'auto'));
         this.status.set('');
       }
     } finally {
@@ -257,14 +262,16 @@ export class App implements OnDestroy {
         try {
           const audio = await recordingToWav(new Blob(chunks, { type: recorder.mimeType }));
           if (id !== this.captureId) return;
-          const result = await this.api.transcribe(audio);
+          const result = await this.api.transcribe(audio, this.speechDialect);
           if (id !== this.captureId) return;
           if (!result.transcript.trim()) throw new Error(this.ui.emptyTranscript);
           this.draft = appendTranscriptToDraft(this.draft, result.transcript);
           this.status.set(this.ui.transcriptReady);
           this.focusComposer = true;
         } catch (error) {
-          if (id === this.captureId) this.error.set(this.requestError(error, this.ui.transcriptionError));
+          if (id === this.captureId) {
+            this.error.set(this.requestError(error, this.ui.transcriptionError, this.speechDialect !== 'auto'));
+          }
         } finally {
           if (id === this.captureId) {
             this.busy.set(false);
@@ -286,10 +293,13 @@ export class App implements OnDestroy {
     }
   }
 
-  private requestError(error: unknown, fallback: string): string {
+  private requestError(error: unknown, fallback: string, selectedDialect = false): string {
     if (error instanceof TimeoutError) return this.ui.answerTimeout;
     if (error instanceof HttpErrorResponse) {
-      if (error.status === 503) return this.ui.configurationError;
+      if (error.status === 503) {
+        return selectedDialect && typeof error.error?.error === 'string'
+          ? error.error.error : this.ui.configurationError;
+      }
       if (error.status === 502 || error.status === 0) return this.ui.gatewayError;
       if (error.status === 413) return this.ui.tooLarge;
       return typeof error.error?.error === 'string' ? error.error.error : fallback;

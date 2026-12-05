@@ -1,0 +1,14 @@
+{
+  "base_model": "cpral/Apertus-V1.5-70B-ungated",
+  "base_revision": "69b7e9278266a1b24271901be00d99b28e38db6a",
+  "profiles": {
+    "walliserdeutsch": {"adapter": "wallis", "stage": 2, "num_beams": 8, "hub_repo": "hhulls/apertus-mixed-70b-lora-attention32", "hub_revision": "836143718e4b68ca350dcd09b49ac2f0ffdde9b1"},
+    "innerschweizerdeutsch": {"adapter": "innerschweiz", "stage": 1, "num_beams": 8, "hub_repo": "hillsss/apertus-mixed-70b-lora"}
+  },
+  "sample_rate": 24000,
+  "dtype": "bfloat16",
+  "audio_tokenizer_dtype": "float32",
+  "do_sample": false,
+  "enable_thinking": false,
+  "max_new_tokens": 192
+}

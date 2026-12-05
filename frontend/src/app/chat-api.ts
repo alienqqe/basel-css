@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
 import { API_CONFIG } from './api.config';
-import type { QuestionContext, Reply } from './chat-core';
+import { transcriptionUrl, type QuestionContext, type Reply, type SttDialect } from './chat-core';
 
 export type {
   Language, ReplyLanguage, EstimateAmountField, Message, Reply, ReplyMode, Source,
@@ -18,8 +18,8 @@ export class ChatApi {
     ).pipe(timeout(45_000)));
   }
 
-  transcribe(audio: Blob): Promise<{ transcript: string }> {
-    return firstValueFrom(this.http.post<{ transcript: string }>(API_CONFIG.transcribe, audio, {
+  transcribe(audio: Blob, dialect: SttDialect = 'auto'): Promise<{ transcript: string }> {
+    return firstValueFrom(this.http.post<{ transcript: string }>(transcriptionUrl(dialect), audio, {
       headers: { 'Content-Type': audio.type || 'application/octet-stream' },
     }));
   }

@@ -1,6 +1,10 @@
+:root {
+  --brand-navy: #113178;
+  --brand-blue: #1768a6;
+}
 * { box-sizing: border-box; }
-body { margin: 0; background: #fff; color: #192c36; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+body { margin: 0; background: #fff; color: var(--brand-navy); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 button, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .5; }
-button:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid #218078; outline-offset: 3px; }
+button:focus-visible, textarea:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid var(--brand-blue); outline-offset: 3px; }

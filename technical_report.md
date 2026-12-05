@@ -1,38 +1,39 @@
-# Swiss Insurance Assistant
+# Voicebot for Swiss Health Insurance Customers
 
 **Team:** Ctrl + Alt + WIN
 
-**Report:** arc42 technical architecture
-
 ## 1. Introduction and goals
 
-The assistant helps people understand Swiss basic health insurance and navigate the public myCSS portal. Users can type a question, review a speech transcript, or attach a document. The Angular widget returns text and official source links. Quality goals include traceable answers, focused clarification, and clear handling of missing evidence.
+The voicebot helps people understand Swiss health insurance and use the public myCSS portal. The web chat accepts typed or spoken questions and attachments. With AR glasses, users speak their questions, read the answers and scan documents to attach to the chat.
 
 ## 2. Architecture constraints
 
-- Java 21 and Spring Boot provide the HTTP API. LangChain4j coordinates search and answer validation.
-- Apertus v1.5 8B handles transcription, image text extraction and answers.
-- The service binds to loopback by default. It downloads only approved public pages. Use public or synthetic inputs with external inference.
+- The backend uses Java 21 and Spring Boot. LangChain4j connects the search and answer steps.
+- Apertus transcribes audio, reads text from images and answers questions.
 
 ## 3. Context and scope
 
-| Interface | Interaction |
+| Interface | What it does |
 | --- | --- |
-| Browser and Spring Boot API | The browser sends text or attachments and keeps transient conversation state. The API provides transcription, text extraction, and question answering. |
-| FOPH website and public myCSS page | The backend fetches content from both sites and saves the relevant text locally. |
+| Browser and Spring Boot API | The browser sends questions and files to the backend and keeps the recent chat messages. |
+| AR glasses | Users ask by voice, read text replies and attach document scans. |
+| FOPH website and public myCSS page | The backend downloads text from the Federal Office of Public Health (FOPH) website and the public myCSS page. |
 | Apertus API | Processes audio, images and text. |
 
-`POST /api/transcribe` accepts WAV or MP3. `POST /api/extract` accepts PDF, TXT, PNG or JPEG. Both limit uploads to 5 MiB. `POST /api/ask` accepts JSON up to 128 KiB with a question and optional language, prior turn or extracted document text. Replies include mode, text, language and source links.
+`POST /api/transcribe` accepts WAV and MP3. `POST /api/extract` reads PDF, TXT, PNG and JPEG. Both accept files up to 5 MiB. `POST /api/ask` accepts a question and can include the previous turn or text from a file. The request limit is 128 KiB.
 
 ## 4. Solution strategy
 
-The backend downloads approved FOPH and myCSS pages, extracts their text and saves it in a local JSON file. For an insurance question, Apertus identifies the topic and prepares search terms. Apache Lucene, a text search library, ranks passages in the local copy. LangChain4j sends the best matches to Apertus to use in its answer. Java verifies that each citation refers to a retrieved passage. Apertus reviews whether the answer addresses the question, uses the right language and is supported by the cited text. For bill estimates, Java calculates the amounts from the reviewed inputs.
+The backend saves text from the FOPH and myCSS websites in a local file. For an insurance question, Apertus picks search terms. Apache Lucene ranks the matching passages. LangChain4j adds the top-ranked passages to the request sent to Apertus. For bill estimates, Java does the math using the checked amounts.
+
+**Guardrails.** If the backend detects a labelled insurance number in the question, it asks the user to leave it out and stops before sending the text to Apertus. The bot can ask for clarification or decline an off-topic request. Java checks that citations point to passages found for the question. Apertus checks whether those passages support the answer and whether the reply uses the right language. The bot can try one rewrite or say it cannot answer.
 
 ## 5. Building block view
 
 ```mermaid
 flowchart LR
-    UI[Angular App and ChatApi] --> API[InsuranceApi]
+    UI[Web chat] --> API[InsuranceApi]
+    AR[AR glasses chat] --> API
     API --> Speech[ApertusTranscriber]
     API --> Extract[Document and image extraction]
     API --> Assistant[InsuranceAssistant]
@@ -41,25 +42,25 @@ flowchart LR
     Assistant --> Review[AnswerGuardrails]
 ```
 
-| Building block | Responsibility |
+| Building block | What it does |
 | --- | --- |
-| Angular `App` and `ChatApi` | Manage the draft, attachments, history and source links. Convert browser recordings to mono PCM WAV. |
-| `InsuranceApi` | Expose the three operations, bound request sizes and map failures to HTTP responses. |
-| `SourceIngestion` and `InsuranceRetriever` | Fetch eight allowlisted pages, write the snapshot atomically and build the in-memory Lucene index. |
-| `InsuranceAssistant` and `QuestionScreening` | Resolve follow-up references, select the reply language and route requests for conversation, documents, or official insurance guidance. |
-| `AnswerGuardrails` and `CostSharingEstimate` | Check draft format, citations and claims, and calculate bill estimates from reviewed inputs. |
-| `ApertusTranscriber`, `DocumentExtractor`, `ApertusImageReader` | Use Apertus for speech transcription and image text extraction. Extract PDF and TXT locally. |
+| Angular `App` and `ChatApi` | Run the chat window, handle uploads and turn microphone recordings into WAV files. |
+| `InsuranceApi` | Receive requests, check file sizes and return replies or errors. |
+| `SourceIngestion` and `InsuranceRetriever` | Download the approved pages, save their text and make it searchable with Lucene. |
+| `InsuranceAssistant` and `QuestionScreening` | Work out what the user is asking, use the previous turn when needed and choose the reply language. |
+| `AnswerGuardrails` and `CostSharingEstimate` | Check draft answers and their sources, and calculate bill estimates. |
+| `ApertusTranscriber`, `DocumentExtractor`, `ApertusImageReader` | Send audio and pictures to Apertus. Read PDF and TXT files on the backend. |
 
 ## 6. Runtime view
 
-1. **Prepare input.** Users can edit a transcript. The widget attaches extracted document text or sends recent context for a follow-up.
-2. **Screen.** Java checks for identifiers. Apertus classifies the latest message. An unclear reference can receive a localized clarification. The interface language is independent of the detected reply language, including Swiss German.
-3. **Retrieve and answer.** Insurance questions use the local index. The answer review checks grounding and citations. The service can revise a prose draft once after failed review or an unsupported link.
-4. **Return a result.** The widget displays a sourced reply, clarification or localized fallback. A failed HTTP request leaves the user able to retry with their draft.
+1. **Send a question.** Apertus turns a voice message into a transcript. In the browser, the user can edit it before sending it. In AR, the user speaks the question and can attach a document scanned with the glasses.
+2. **Check the request.** The guardrails check for personal details and work out whether to answer, ask a follow-up question or decline.
+3. **Find and check an answer.** The backend searches its saved website text for insurance questions. The guardrails check the draft and its sources.
+4. **Show the reply.** The bot replies in the user's language, including Swiss German where possible. If a request fails, the chat keeps the draft so the user can retry.
 
 ## 7. Deployment view
 
-Use Java 21 and Maven. From the repository root, run:
+Use Java 21 and Maven. Start the backend from the repository root.
 
 ```sh
 cd backend
@@ -70,9 +71,9 @@ java -jar target/insurance-assistant.jar ingest
 java -jar target/insurance-assistant.jar
 ```
 
-The `ingest` command downloads the approved pages and refreshes the local copy.
+The model ID is `swiss-ai/Apertus-v1.5-8B`. The `ingest` command downloads the approved pages and updates the saved text.
 
-In another terminal, start the client from the repository root:
+In another terminal, start the chat from the repository root.
 
 ```sh
 cd frontend
@@ -80,59 +81,39 @@ npm ci
 npm start
 ```
 
-Open [localhost:4200](http://127.0.0.1:4200). The Angular development proxy forwards `/api` to `127.0.0.1:8080`. Use `npm run build` for static production files and serve them over HTTPS with a same-origin API proxy. Microphone capture requires a secure context such as HTTPS or localhost. The backend loads `backend/data/insurance_index.json` at startup. Refreshing it requires public-site access.
-
-Swiss-hosted inference targets the CSCS gateway. A disconnected deployment would require staged software dependencies and source snapshot, plus locally served multimodal inference. Disconnected deployment remains unverified.
+Open [localhost:4200](http://127.0.0.1:4200). The chat sends requests to the backend on port 8080. The backend loads the saved website text from `backend/data/insurance_index.json` when it starts.
 
 ## 8. Crosscutting concepts
 
-- **Model roles.** Apertus v1.5 8B handles transcription, image text extraction, language detection, routing, search queries, answer generation and review.
-- **Inference boundary.** Audio and pictures go to inference before text redaction. PDF and TXT extraction stays local. Answer requests can include the current question, prior turns, redacted document text, official excerpts and drafts.
-- **Application controls.** Java bounds requests and documents, checks common identifiers, disables model payload logging, and processes uploads in memory. The public source snapshot stays on disk and is excluded from Git.
-- **Data.** The corpus contains seven public FOPH pages and the public myCSS page. Publisher terms apply. The challenge set contains ten scripted insurance questions with audio and transcripts in French and Swiss German dialects, and synthetic statement PDFs serve as document inputs. Evaluation files stay out of the search corpus.
-- **Licences.** Repository code uses Apache 2.0. The Apertus model card lists Apache 2.0 and an acceptable use policy. This report uses CC BY 4.0.
+- **What Apertus does.** It turns audio and images into text, identifies the user's language, prepares search terms, and writes and checks answers.
+- **What we send.** The app sends audio and pictures to Apertus as uploaded. The backend reads PDFs and text files locally. Apertus can receive the question, earlier messages, text from attachments with common personal details removed, website excerpts and draft answers.
+- **What we keep.** The backend limits file sizes, checks for common personal details and does not log what it sends to the model. It handles uploads in memory and saves the public website text locally. Use public or made-up data with an external model server.
+- **Search and test data.** The bot searches public FOPH and myCSS pages. We test with sample questions that have audio and transcripts in French and Swiss German, plus made-up insurance statements.
 
 ## 9. Architectural decisions
 
-| Decision | Consequence |
+| Decision | Why we chose it |
 | --- | --- |
-| Single Java service and stateless HTTP API | The UI supplies follow-up context, and future clients can use the same API. |
-| Local Lucene index | Retrieval uses a reproducible snapshot. Coverage depends on the allowlist, and ranking depends on query wording. |
-| Separate transcription and answering | Users can correct recognition errors. Audio requires a separate inference call. |
-| Structured drafts and validated citations | Only retrieved passage IDs produce source links. Model review remains probabilistic. |
-| Java calculates payment shares | Arithmetic is reproducible. The result still depends on extracted amounts and whether the standard rule applies. |
+| One Java backend | The browser sends the previous turn with a follow-up. Other apps can use the same API. |
+| Local text search with Lucene | The chat searches saved pages, so it can still search if those websites are down. |
+| Transcribe before answering | Users can correct the transcript before asking their question. |
+| Check sources before replying | Links come from the pages found for that question. |
+| Calculate bills in Java | The same numbers and rules give the same result. |
 
 ## 10. Quality requirements
 
-| Scenario | Verification |
+| What we tried | What happened |
 | --- | --- |
-| Covered CHF 1,000 bill, CHF 300 deductible left, room under the cap | Live verification returned CHF 70 co-payment, CHF 370 patient share and CHF 630 insurer share with FOPH citations. |
-| Invoicing question in French | Live verification returned a French reply with a myCSS citation. |
-| “Explain the second one in French” after deductible and co-payment definitions | Live verification resolved co-payment and replied in French. Without prior context it asked for clarification. An unrelated recipe request received a scope reply. |
-| Identifiers or citation IDs absent from retrieval | A local smoke test exercised the identifier handoff and rejection of an unknown citation ID. |
-| Audio and attachment workflow | Integration checks exercised limits, transcript review and client error recovery. A live French sample preserved the CHF 200 amount despite wording errors. |
+| CHF 1,000 covered bill, CHF 300 deductible left, room under the co-payment limit | The bot gave an estimate with an FOPH source. The patient pays CHF 370, including CHF 70 co-payment. The insurer pays CHF 630. |
+| Question in French about sending a bill | The reply was in French and linked to myCSS. |
+| “Explain the second one in French” | After a reply about the deductible and co-payment, the bot explained co-payment in French. In a new chat, it asked what the user meant. |
+| Personal details or unknown sources | A local test checked how the bot handled an insurance number and a citation it could not match. |
+| Audio and attachments | We checked upload limits, transcript editing and retrying after errors. One French transcript kept CHF 200 but got some words wrong. |
 
-Maven verification and the Angular production build passed during development. Some integration checks used local fixtures for gateway paths. Live checks covered selected cases. Full dialect recognition and end-to-end factual accuracy remain open.
+We tested selected cases with Apertus. Some API and browser tests used a stand-in server. More testing is needed across dialects and insurance questions.
 
 ## 11. Risks and technical debt
 
-- **Grounding.** Model review can miss unsupported generalizations or irrelevant guidance. For example, a reply can overstate what happens after reaching the annual co-payment cap.
-- **Speech and retrieval.** Dialect transcription can change intent or amounts. English query preparation and keyword search can miss relevant passages. Draft revision adds latency.
-- **Public deployment.** Identifier matching is incomplete and raw media can reach inference before filtering. Public deployment needs authentication, rate limits, reviewed gateway retention settings and resource isolation for PDF parsing. Scanned-only and encrypted PDFs are unsupported.
-
-## 12. Glossary
-
-| Term | Meaning |
-| --- | --- |
-| FOPH / BAG | Swiss Federal Office of Public Health |
-| Franchise | Deductible applied to covered costs before standard co-payment |
-| Selbstbehalt / quote-part | Co-payment above the deductible, subject to the applicable cap |
-| RAG | Retrieval-augmented generation |
-| myCSS | CSS customer portal |
-
-## References
-
-- [arc42 architecture template](https://arc42.org/overview/) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- [Apertus v1.5 8B model card](https://huggingface.co/swiss-ai/Apertus-v1.5-8B) and [CSCS inference API](https://docs.cscs.ch/services/inference/api/).
-- [FOPH health insurance](https://www.bag.admin.ch/en/health-insurance), [FOPH premiums and co-payment](https://www.bag.admin.ch/en/health-insurance-premiums-and-co-payment), and [myCSS portal](https://www.css.ch/en/private-customers/quick-easy/mycss-client-portal.html).
-- [LangChain4j](https://github.com/langchain4j/langchain4j) 1.23.0, [Apache Lucene](https://lucene.apache.org/core/10_3_2/) 10.3.2, and [Apache PDFBox](https://pdfbox.apache.org/) 3.0.8.
+- **Guardrails.** They can miss mistakes. For example, the bot can overstate what the insurer pays after the co-payment limit is reached.
+- **Speech and search.** The bot can mishear dialect words or amounts, and a search can miss useful text. Retrying an answer can take longer.
+- **myCSS integration.** The prototype was built without access to a myCSS test environment. It still needs to be connected to CSS systems, including sign-in and access controls.

@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "jsx": "preserve",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@frontend/*": ["../../frontend/src/app/*"]
+    },
+    "types": ["@iwsdk/vite-plugin-dev/client"]
+  },
+  "include": ["src/**/*.ts", "../../frontend/src/app/chat-core.ts", "../../frontend/src/app/ui-text.ts", "../../frontend/src/app/audio.ts", "../../frontend/src/app/api.config.ts"]
+}

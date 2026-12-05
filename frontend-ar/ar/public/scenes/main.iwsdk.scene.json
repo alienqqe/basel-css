@@ -1,0 +1,124 @@
+{
+  "version": "iwsdk.scene.v1",
+  "units": "meters",
+  "components": {
+    "com.iwsdk.components.IBLGradient": {
+      "sky": [0.96, 0.94, 0.9, 1],
+      "equator": [0.8, 0.76, 0.7, 1],
+      "ground": [0.46, 0.42, 0.38, 1],
+      "intensity": 0.25
+    }
+  },
+  "environment": {
+    "toneMapping": "aces",
+    "exposure": 1,
+    "shadows": false
+  },
+  "resources": {},
+  "authoring": {
+    "views": [
+      {
+        "id": "hero",
+        "role": "hero",
+        "projection": "perspective",
+        "position": [0, 1.38, 0.45],
+        "target": [0, 1.22, -1.15],
+        "fov": 60
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": "sheet-detector",
+      "name": "Sheet Detector",
+      "transform": {
+        "position": [0, 0, 0]
+      },
+      "components": {
+        "SheetDetector": {
+          "status": "idle",
+          "captured": false,
+          "lastFileName": ""
+        }
+      }
+    },
+    {
+      "id": "dialog-handle",
+      "name": "Dialog Move Handle",
+      "content": {
+        "type": "asset",
+        "asset": "dialog-handle"
+      },
+      "transform": {
+        "position": [0, 0.84, -1.12],
+        "rotationDeg": [0, 0, 0],
+        "scale": 1
+      },
+      "components": {
+        "DialogHandle": {},
+        "RayInteractable": {},
+        "DistanceGrabbable": {
+          "movementMode": "MoveFromTarget",
+          "translate": true,
+          "rotate": true,
+          "scale": false
+        }
+      }
+    },
+    {
+      "id": "chat-launcher",
+      "name": "Chat Launcher Dock",
+      "content": {
+        "type": "asset",
+        "asset": "chat-launcher"
+      },
+      "transform": {
+        "position": [0, 0.94, -1.12],
+        "rotationDeg": [-10, 0, 0],
+        "scale": 0.13
+      },
+      "components": {
+        "PokeInteractable": {},
+        "RayInteractable": {}
+      }
+    },
+    {
+      "id": "chatbot-panel",
+      "name": "Apertus Chatbot Panel",
+      "content": {
+        "type": "asset",
+        "asset": "chatbot-panel"
+      },
+      "transform": {
+        "position": [0, 1.46, -1.18],
+        "rotationDeg": [-3, 0, 0],
+        "scale": 0.135
+      },
+      "components": {
+        "PokeInteractable": {},
+        "RayInteractable": {},
+        "ChatbotState": {
+          "open": false,
+          "busy": false,
+          "recording": false,
+          "language": "en",
+          "messageCount": 0,
+          "hasDocument": false,
+          "privacyOpen": false,
+          "followView": true
+        }
+      }
+    },
+    {
+      "id": "fill-light",
+      "name": "Fill Light",
+      "components": {
+        "HemisphereLight": {
+          "skyColor": [0.96, 0.94, 0.9, 1],
+          "groundColor": [0.55, 0.52, 0.48, 1],
+          "intensity": 1
+        }
+      }
+    }
+  ]
+}
